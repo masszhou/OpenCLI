@@ -5,6 +5,7 @@
  */
 
 import { assertBrowserDispatch, browserCommandScope, type DaemonRunContext } from './command-scope.js';
+import { DASHENG_COMMAND_PATH } from '../dasheng.js';
 import { sleep } from '../utils.js';
 import type { SlotGrantData, SlotPolicy } from '../site-slots.js';
 import { BrowserConnectError, SessionBusyError } from '../errors.js';
@@ -60,7 +61,7 @@ export async function releaseSiteSessionLease(params: {
   surface: 'adapter';
 }): Promise<void> {
   try {
-    await requestDaemon('/command', {
+    await requestDaemon(DASHENG_COMMAND_PATH, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -490,7 +491,7 @@ async function sendCommandRaw(
       ...lease,
     };
     try {
-      const res = await requestDaemon('/command', {
+      const res = await requestDaemon(DASHENG_COMMAND_PATH, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(command),

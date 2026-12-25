@@ -1,5 +1,7 @@
 # OpenCLI
 
+> **大圣分支**　请先看[源码安装、配对、验证和版本回退](./DASHENG.md)。以下上游通用安装方式不适用于大圣。
+
 > **Convert any website into a CLI & run Browser Use on your logged-in Chrome.**
 > Turn websites and browser sessions into deterministic interfaces for humans and AI agents.
 > Or run Browser Use against any page — navigate, fill forms, click, extract, automate.

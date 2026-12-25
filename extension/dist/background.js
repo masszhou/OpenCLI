@@ -87,7 +87,7 @@ async function callChrome(method, args, protectedTabs, protectedGroups) {
 
 const DAEMON_PORT = 19825;
 const DAEMON_HOST = "127.0.0.1";
-const DAEMON_WS_URL = `ws://${DAEMON_HOST}:${DAEMON_PORT}/ext`;
+const DAEMON_WS_URL = `ws://${DAEMON_HOST}:${DAEMON_PORT}/dasheng/ext`;
 const DAEMON_PING_URL = `http://${DAEMON_HOST}:${DAEMON_PORT}/ping`;
 class CommandFailure extends Error {
   constructor(code, message, hint) {

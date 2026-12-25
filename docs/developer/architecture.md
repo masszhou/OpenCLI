@@ -153,9 +153,11 @@ This path is used for:
 - browser automation primitives
 - interactive browser verification
 
-The daemon `/ext` WebSocket endpoint requires a syntactically valid Chromium
+In this fork, the supported deployment is the packaged Dasheng CLI and unpacked extension built together. The desktop app and stock extension target the upstream protocol. The launcher checks the local daemon's source revision and paired context before reuse. Both dispatch and lease release use `/dasheng/command`. The bridge binds a single extension ID and verifies the local `dasheng.profile` before registration and routing. A missing pin disables access. See `DASHENG.md` at the repository root for installation and trust boundaries.
+
+The daemon `/dasheng/ext` WebSocket endpoint requires a syntactically valid Chromium
 extension `Origin` (`chrome-extension://<32 lowercase a-p chars>`), rejects
-missing or malformed origins, enforces `allowedExtensionIds` when configured,
+missing or malformed origins, requires the exact singleton `allowedExtensionIds`,
 and binds each active `contextId` to its owning `(origin, contextId)` pair so
 another extension cannot evict an active profile or settle its pending commands.
 

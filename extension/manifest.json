@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "OpenCLI",
+  "name": "OpenCLI · 大圣",
   "version": "1.0.29",
   "description": "Browser automation bridge for the OpenCLI CLI tool. Executes commands in Chrome tab leases via a local daemon.",
   "permissions": [
@@ -27,7 +27,7 @@
     "128": "icons/icon-128.png"
   },
   "action": {
-    "default_title": "OpenCLI",
+    "default_title": "OpenCLI · 大圣",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon-16.png",
@@ -37,5 +37,6 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"
   },
-  "homepage_url": "https://github.com/jackwener/opencli"
+  "homepage_url": "https://github.com/jackwener/opencli",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA6Yx975kb0nOQMj4gx63yLkvcjK3tlirK1N4ct7u9Je1sFgXtKStzMAHuOn4MP4i/2ZGsPDFox1yu1sVIcVRUvN2fktqX2RhgbgcgoXsIEBekgdKPmxYLdJ5gZJsgrKRvw2MMYWKfsTcFRlD0Wp8OctmKRiFH7k9MeJkXiYtwwYNOekTCNDzfaRY2n8pRpiPBcldgAXjTBzDgy8OU6GrAmRa9CWHIt+Hrayoyn95K1Gi/LTUDloKKoa+qnmkOyaGBi2HWcyWPI7lXZ2QV31viLG8TRKtl+MCTgrRPbl9/+q0NRDMTSgVfdjWtMaPWOLKS2LgMwb+l5X2I5DTlYBymBwIDAQAB"
 }

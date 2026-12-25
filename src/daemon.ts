@@ -2,12 +2,12 @@
  * opencli micro-daemon — HTTP + WebSocket bridge between CLI and Chrome Extension.
  *
  * Architecture:
- *   CLI → HTTP POST /command → daemon → WebSocket → Extension
+ *   CLI → HTTP POST /dasheng/command → daemon → WebSocket → Extension
  *   Extension → WebSocket result → daemon → HTTP response → CLI
  *
  * Security (defense-in-depth against browser-based CSRF & extension hijacking):
  *   1. Origin check — reject HTTP/WS from invalid or non-extension origins
- *      (strict 32-char `chrome-extension://[a-p]{32}`, optional ID allowlist)
+ *      (strict 32-char `chrome-extension://[a-p]{32}`, single pinned ID)
  *   2. Custom header — require X-OpenCLI header (browsers can't send it
  *      without CORS preflight, which we deny)
  *   3. No CORS headers on command endpoints — only /ping is readable from an
@@ -45,6 +45,7 @@ import {
   resolveProfileRoute,
   type ParsedExtensionOrigin,
 } from './daemon-utils.js';
+import { DASHENG_COMMAND_PATH, DASHENG_EXTENSION_ID, buildSource, pairedContext } from './dasheng.js';
 import { loadUserConfig } from './user-config.js';
 import {
   SESSION_LEASE_TTL_MS,
@@ -57,6 +58,7 @@ import {
 import { SLOT_WAIT_DEFAULT_MS, SiteSlotScheduler, SlotAdmission, parseSlotPolicy, validSlotWaitMs } from './site-slots.js';
 
 const PORT = DEFAULT_DAEMON_PORT;
+const dashengSource = buildSource();
 if (!isIgnorableDaemonPortEnv(process.env.OPENCLI_DAEMON_PORT)) {
   log.error(unsupportedDaemonPortEnvMessage(process.env.OPENCLI_DAEMON_PORT));
   process.exit(EXIT_CODES.USAGE_ERROR);
@@ -65,6 +67,9 @@ if (!isIgnorableDaemonPortEnv(process.env.OPENCLI_DAEMON_PORT)) {
 let allowedExtensionIds: ReadonlySet<string>;
 try {
   allowedExtensionIds = loadUserConfig().allowedExtensionIds;
+  if (allowedExtensionIds.size !== 1 || !allowedExtensionIds.has(DASHENG_EXTENSION_ID)) {
+    throw new ConfigError('Dasheng requires its single unpacked extension ID.', 'Check the Dasheng installation config.');
+  }
 } catch (err) {
   log.error(`[daemon] ${err instanceof Error ? err.message : String(err)}`);
   if (err instanceof ConfigError && err.hint) log.error(`[daemon] ${err.hint}`);
@@ -212,7 +217,8 @@ function pushLog(entry: LogEntry): void {
 }
 
 function activeProfiles(): ExtensionProfileConnection[] {
-  return [...extensionProfiles.values()].filter((entry) => entry.ws.readyState === WebSocket.OPEN);
+  const paired = pairedContext();
+  return [...extensionProfiles.values()].filter((entry) => entry.contextId === paired && entry.ws.readyState === WebSocket.OPEN);
 }
 
 /** Stale defaults we already warned about — one log line per daemon lifetime. */
@@ -240,7 +246,7 @@ function resolveExtensionConnection(contextId?: string, preferredContextId?: str
     );
   }
   const connection = extensionProfiles.get(route.contextId);
-  if (connection?.ws.readyState === WebSocket.OPEN) return { connection };
+  if (connection?.ws.readyState === WebSocket.OPEN && connection.contextId === pairedContext()) return { connection };
   // Connection raced away between arbitration and lookup.
   return {
     errorCode: 'profile_disconnected',
@@ -402,6 +408,8 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
       pid: process.pid,
       uptime,
       daemonVersion: PKG_VERSION,
+      dashengContext: pairedContext(),
+      dashengSource,
       extensionConnected: !!route.connection,
       extensionId: route.connection?.extensionId ?? undefined,
       extensionVersion: route.connection?.extensionVersion ?? undefined,
@@ -444,7 +452,7 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
     return;
   }
 
-  if (req.method === 'POST' && url === '/command') {
+  if (req.method === 'POST' && url === DASHENG_COMMAND_PATH) {
     try {
       const body = JSON.parse(await readBody(req));
       if (!body.id) {
@@ -660,22 +668,22 @@ async function handleRequest(req: IncomingMessage, res: ServerResponse): Promise
 const httpServer = createServer((req, res) => { handleRequest(req, res).catch(() => { res.writeHead(500); res.end(); }); });
 const wss = new WebSocketServer({
   server: httpServer,
-  path: '/ext',
+  path: '/dasheng/ext',
   verifyClient: ({ req }: { req: IncomingMessage }) => {
     // Require a valid Chromium extension Origin (`chrome-extension://<32 a-p chars>`).
     // Rejects browser web pages (which lack CORS enforcement on WebSocket),
     // local non-extension scripts omitting Origin (#395), and any extension
-    // not listed when an opt-in allowlist is configured.
+    // outside the fixed Dasheng allowlist.
     const origin = req.headers['origin'] as string | undefined;
     if (!isAllowedExtensionOrigin(origin, allowedExtensionIds)) {
       const parsed = parseChromeExtensionOrigin(origin);
       if (parsed && allowedExtensionIds.size > 0) {
         log.warn(
-          `[daemon] Rejected /ext WebSocket from unlisted extension ID "${parsed.extensionId}". ` +
-          'Add it to allowedExtensionIds in config.json or OPENCLI_ALLOWED_EXTENSION_IDS if this is a local unpacked build.',
+          `[daemon] Rejected /dasheng/ext WebSocket from unlisted extension ID "${parsed.extensionId}". ` +
+          'Load only the packaged Dasheng extension.',
         );
       } else {
-        log.warn(`[daemon] Rejected /ext WebSocket with missing or invalid Origin: ${origin ?? '<missing>'}`);
+        log.warn(`[daemon] Rejected /dasheng/ext WebSocket with missing or invalid Origin: ${origin ?? '<missing>'}`);
       }
       return false;
     }
@@ -718,6 +726,12 @@ wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
 
       // Handle hello message from extension (version handshake)
       if (msg.type === 'hello') {
+        // The same unpacked extension ID can be installed in multiple Chrome profiles.
+        const paired = pairedContext();
+        if (!paired || msg.contextId !== paired) {
+          ws.close(1008, 'Dasheng profile is not paired');
+          return;
+        }
         const registration = registerExtensionConnection(ws, msg.contextId, parsedOrigin);
         if (!registration.ok) {
           log.warn(

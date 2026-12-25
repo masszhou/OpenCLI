@@ -8,6 +8,10 @@
 
 ## 跨端契约、Daemon 与 Browser Bridge
 
+**单 Profile 部署必须同时检查扩展来源和独立配对的浏览器上下文。**
+- 同一未打包扩展可以安装到多个个人资料，固定扩展 ID 仍可能误接。`src/daemon.ts` 在注册和路由时核对独立绑定，`scripts/dasheng/bridge.test.mjs` 验证已配对、错误上下文和断线后的行为。
+- Seen 1× (2026-12-25).
+
 **Daemon 进程接管与桌面端托管运行时必须按 SemVer 单向升级，严禁旧 CLI 杀掉新 Daemon 或在托管环境下弹全局 npm 升级提示。**
 - 多版本并存时 CLI 曾无条件重启已运行的更新版 Daemon，改为在 `src/browser/daemon-version.ts` 与 `daemon-lifecycle.ts` 仅替换比当前 CLI 更旧的实例（`caaca36b`）；`app/` 打包内嵌运行时同样通过 SemVer 校验防降级重启，并在 `src/update-check.ts` 抑制托管态 npm 全局升级提示（`249b403e`）。
 - Seen 2× (2026-11-06, 2026-12-10).
